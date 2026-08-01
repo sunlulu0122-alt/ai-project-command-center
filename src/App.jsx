@@ -8,6 +8,7 @@ import {
   Sparkle, UsersThree, WarningCircle, X,
 } from "@phosphor-icons/react";
 import { avatars } from "./data.js";
+import { loadCompanionStatus } from "./companion-client.js";
 import {
   addAttachmentReference,
   createLocalProject,
@@ -163,12 +164,17 @@ function Notifications({ items, onClose, onRead }) {
   return <aside className="notification-popover"><header><strong>通知</strong><span><button onClick={onRead}>全部已读</button><button onClick={onClose} aria-label="关闭通知"><X size={16} /></button></span></header><div>{items.length ? items.map((item) => <article key={item.id} className={item.read ? "read" : ""}><i /><span><strong>{item.title}</strong><small>{item.body}</small></span><time>{item.at}</time></article>) : <p className="empty-copy">暂无通知</p>}</div></aside>;
 }
 
-function UtilityDrawer({ type, workspace, project, onClose, onSettings, onMemory }) {
+function UtilityDrawer({ type, workspace, project, companion, onClose, onSettings, onMemory, onRefresh }) {
   const latestMemory = project.memoryEntries[0];
+  const providerState = (id) => {
+    if (id.startsWith("deepseek")) return companion.providers.find((item) => item.id === "deepseek")?.status ?? "unavailable";
+    return "native-only";
+  };
+  const providerLabel = { ready: "已配置", "missing-config": "待配置", "native-only": "原生执行", unavailable: "未连接" };
   return (
     <aside className="utility-drawer">
       <header><span><small>本地控制台</small><strong>{type === "models" ? "模型与成本" : type === "security" ? "安全与权限" : "知识与记忆"}</strong></span><button onClick={onClose} aria-label="关闭面板"><X size={18} /></button></header>
-      {type === "models" && <div className="drawer-content"><div className="notice-box"><Info size={18} /><span>所有模型当前均未由本项目调用。成本只会在真实适配器返回可验证用量后显示。</span></div><div className="provider-list">{Object.entries(modelPresentation).map(([id, item]) => <article key={id}><AgentAvatar src={item.avatar} size="sm" /><span><strong>{item.actor}</strong><small>{id}</small></span><em>待连接</em></article>)}</div><div className="metric-placeholder"><ChartLineUp size={24} /><strong>暂无真实成本数据</strong><span>不会用演示数字代替 API 账单。</span></div></div>}
+      {type === "models" && <div className="drawer-content"><div className={`notice-box ${companion.status === "ok" ? "safe" : ""}`}><Info size={18} /><span>{companion.status === "ok" ? `本地伴侣服务 ${companion.version ? `v${companion.version} ` : ""}已连接。实际模型调用仍需明确批准。` : "本地伴侣服务尚未连接；页面继续安全地使用本地规划模式。"}</span></div><button className="drawer-refresh" onClick={onRefresh}>刷新连接状态</button><div className="provider-list">{Object.entries(modelPresentation).map(([id, item]) => { const state = providerState(id); return <article key={id}><AgentAvatar src={item.avatar} size="sm" /><span><strong>{item.actor}</strong><small>{id}</small></span><em className={`provider-${state}`}>{providerLabel[state] ?? state}</em></article>; })}</div><div className="metric-placeholder"><ChartLineUp size={24} /><strong>暂无真实成本数据</strong><span>只有 Provider 返回可验证用量后才会展示，不使用演示数字代替账单。</span></div></div>}
       {type === "security" && <div className="drawer-content settings-list"><label><span><strong>本地关键步骤也确认</strong><small>外部发布、推送和电脑操作始终必须确认</small></span><input type="checkbox" checked={workspace.settings.requireApproval} onChange={(event) => onSettings({ requireApproval: event.target.checked })} /></label><label><span><strong>自动上下文交接</strong><small>只接受上下文仪表真实 usedPercent</small></span><input type="checkbox" checked={workspace.settings.autoContextHandoff} onChange={(event) => onSettings({ autoContextHandoff: event.target.checked })} /></label><label className="field-setting"><span><strong>交接阈值</strong><small>默认已用 80%</small></span><input type="number" min="50" max="99" value={workspace.settings.contextThreshold} onChange={(event) => onSettings({ contextThreshold: Number(event.target.value) })} /></label><label className="field-setting"><span><strong>项目预算上限</strong><small>人民币，仅作为本地门禁</small></span><input type="number" min="0" value={workspace.settings.budgetLimit} onChange={(event) => onSettings({ budgetLimit: Number(event.target.value) })} /></label><div className="notice-box safe"><ShieldCheck size={18} /><span>本地模式已锁定：不会读取 auth.json，不会写 Codex SQLite，也不会触碰 DeepSeek 代理。</span></div></div>}
       {type === "memory" && <div className="drawer-content"><button className="drawer-primary" onClick={onMemory}><FileText size={18} />生成本地记忆摘要</button><p className="drawer-help">这里只生成经过过滤的 Markdown 草稿；尚未写入 Obsidian。</p>{latestMemory ? <><div className="memory-title"><strong>{latestMemory.title}</strong><small>{project.memoryEntries.length} 条本地快照</small></div><pre className="memory-preview">{latestMemory.content}</pre></> : <div className="metric-placeholder"><FileCode size={24} /><strong>还没有记忆摘要</strong><span>生成后可检查内容，再决定是否写入 Obsidian。</span></div>}</div>}
     </aside>
@@ -183,10 +189,13 @@ export function App() {
   const [modal, setModal] = useState(null);
   const [utility, setUtility] = useState(null);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [companion, setCompanion] = useState({ status: "checking", providers: [] });
   const searchRef = useRef(null);
   const fileRef = useRef(null);
 
   useEffect(() => { saveWorkspace(window.localStorage, workspace); }, [workspace]);
+  const refreshCompanion = useCallback(() => loadCompanionStatus().then(setCompanion), []);
+  useEffect(() => { refreshCompanion(); }, [refreshCompanion]);
   const setMode = useCallback((nextMode) => { window.localStorage.setItem("ai-command-center-mode", nextMode); setModeState(nextMode); }, []);
   const selectedProject = useMemo(() => workspace.projects.find((project) => project.id === workspace.activeProjectId) ?? workspace.projects[0], [workspace]);
   const selectedRoom = useMemo(() => workspace.rooms.find((room) => room.id === workspace.activeRoomId) ?? workspace.rooms[0], [workspace]);
@@ -211,9 +220,9 @@ export function App() {
           <ModeSwitch mode={mode} setMode={setMode} />
           <div className="topbar-actions"><button aria-label="搜索" onClick={() => searchRef.current?.focus()}><MagnifyingGlass size={19} /></button><button aria-label="通知" className="notification-button" onClick={() => setShowNotifications((value) => !value)}><Bell size={19} />{unreadCount > 0 && <i className="notification-count">{unreadCount}</i>}</button><AgentAvatar src={avatars.reviewer} size="sm" alt="用户头像" /></div>
         </header>
-        <div className="context-strip"><span className="live-dot" /><strong>{selectedProject.name}</strong><span className="prototype-badge">本地模式</span><span>阶段：{selectedProject.status}</span><span className="strip-spacer" />{mode === "expert" ? <><span><ChartLineUp size={15} />预算门禁 ¥{workspace.settings.budgetLimit}</span><span><Brain size={15} />上下文仪表：待连接</span></> : <span><ShieldCheck size={15} />未调用模型 · 外部操作受保护</span>}{view === "chat" && <button onClick={() => setView("workflow")}><ArrowsOut size={15} />全屏任务图</button>}</div>
+        <div className="context-strip"><span className={`live-dot ${companion.status === "ok" ? "" : "offline"}`} /><strong>{selectedProject.name}</strong><span className="prototype-badge">{companion.status === "ok" ? "伴侣已连接" : "本地模式"}</span><span>阶段：{selectedProject.status}</span><span className="strip-spacer" />{mode === "expert" ? <><span><ChartLineUp size={15} />预算门禁 ¥{workspace.settings.budgetLimit}</span><span><Brain size={15} />上下文仪表：待连接</span></> : <span><ShieldCheck size={15} />未调用模型 · 外部操作受保护</span>}{view === "chat" && <button onClick={() => setView("workflow")}><ArrowsOut size={15} />全屏任务图</button>}</div>
         <div className="workspace-body">{view === "chat" && <ChatPanel mode={mode} messages={messages} onPublish={publish} onAttachment={() => fileRef.current?.click()} onMembers={() => setModal({ type: "members" })} onExplain={() => setModal({ type: "flow" })} />}<WorkflowPanel project={selectedProject} mode={mode} expanded={view === "workflow"} onReturn={returnTask} onReassign={(node) => setModal({ type: "reassign", node })} /></div>
-        {utility && <UtilityDrawer type={utility} workspace={workspace} project={selectedProject} onClose={() => setUtility(null)} onSettings={(patch) => setWorkspace((current) => updateWorkspaceSettings(current, patch))} onMemory={() => setWorkspace((current) => createMemorySnapshot(current, selectedProject.id))} />}
+        {utility && <UtilityDrawer type={utility} workspace={workspace} project={selectedProject} companion={companion} onClose={() => setUtility(null)} onSettings={(patch) => setWorkspace((current) => updateWorkspaceSettings(current, patch))} onMemory={() => setWorkspace((current) => createMemorySnapshot(current, selectedProject.id))} onRefresh={refreshCompanion} />}
         {showNotifications && <Notifications items={workspace.notifications} onClose={() => setShowNotifications(false)} onRead={() => setWorkspace((current) => markNotificationsRead(current))} />}
       </section>
       <input ref={fileRef} className="hidden-file-input" type="file" onChange={handleAttachment} />

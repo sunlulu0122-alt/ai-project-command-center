@@ -1,0 +1,4 @@
+interface:
+  display_name: "AI 项目指挥群"
+  short_description: "安装、启动、诊断和更新本地多模型项目协作指挥群应用"
+  default_prompt: "使用 $ai-project-command-center 安装并启动 AI 项目指挥群。"

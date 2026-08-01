@@ -2,10 +2,10 @@
 
 ## Evidence
 
-- Source visual truth: `/Users/sunlulu/Desktop/Codex开发专用/AI项目指挥群/design/selected-interface-reference.png`
-- Browser-rendered implementation: `/Users/sunlulu/Desktop/Codex开发专用/AI项目指挥群/design/implementation-final.png`
-- Combined full-view comparison: `/Users/sunlulu/Desktop/Codex开发专用/AI项目指挥群/design/design-comparison.png`
-- Combined focused inspector comparison: `/Users/sunlulu/Desktop/Codex开发专用/AI项目指挥群/design/design-comparison-inspector.png`
+- Source visual truth: `design/selected-interface-reference.png`
+- Browser-rendered implementation: `design/implementation-final.png`
+- Combined full-view comparison: `design/design-comparison.png`
+- Combined focused inspector comparison: `design/design-comparison-inspector.png`
 - Source pixels: 1487 × 1058.
 - Implementation pixels: 1487 × 1038, captured from a 1487 × 1058 CSS viewport in the Codex in-app browser at device density 1. The browser capture omits 20 px of its surrounding surface; the comparison board top-aligns both native-resolution images and leaves the implementation's 20 px remainder blank. No image was scaled for final comparison.
 - State: desktop, light theme, project group open, backend permission node selected, professional mode active.

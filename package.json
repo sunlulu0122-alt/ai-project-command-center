@@ -1,15 +1,23 @@
 {
   "name": "ai-project-command-center",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sunlulu0122-alt/ai-project-command-center.git"
+  },
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/dev.mjs",
+    "dev:ui": "vite --host 127.0.0.1 --port 4173 --strictPort",
+    "companion": "node scripts/start-companion.mjs",
     "build": "vite build && node scripts/prepare-sites-build.mjs",
     "preview": "vite preview",
-    "test:core": "node --test tests/orchestrator.test.mjs tests/local-workspace.test.mjs",
+    "test:core": "node --test tests/orchestrator.test.mjs tests/local-workspace.test.mjs tests/adapters.test.mjs tests/companion-server.test.mjs",
     "test:sites": "node --test tests/sites-worker.test.mjs",
-    "test": "npm run build && npm run test:core && npm run test:sites"
+    "test:skill": "node scripts/validate-skill.mjs",
+    "test": "npm run build && npm run test:core && npm run test:sites && npm run test:skill"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
@@ -17,6 +25,6 @@
     "@xyflow/react": "^12.11.2",
     "react": "19.2.0",
     "react-dom": "19.2.0",
-    "vite": "6.4.2"
+    "vite": "6.4.3"
   }
 }
